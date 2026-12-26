@@ -1,0 +1,31 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Create Expo project
+        run: |
+          npx --yes create-expo-app@latest pocket --template blank
+          cp App.js pocket/App.js
+      - name: Install and configure
+        working-directory: pocket
+        run: |
+          npx expo install @react-native-async-storage/async-storage expo-secure-store expo-clipboard expo-speech-recognition expo-notifications react-native-safe-area-context
+          node -e 'const f=require("fs");const a=JSON.parse(f.readFileSync("app.json"));a.expo.plugins=[...new Set([...(a.expo.plugins||[]),"expo-speech-recognition","expo-secure-store","expo-notifications"])];a.expo.android={...a.expo.android,package:"com.example.pocket"};f.writeFileSync("app.json",JSON.stringify(a,null,2))'
+          npx expo prebuild -p android
+      - name: Build
+        working-directory: pocket/android
+        run: ./gradlew assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-apk
+          path: pocket/android/app/build/outputs/apk/release/app-release.apk
